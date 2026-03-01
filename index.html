@@ -1,0 +1,271 @@
+html_content = """
+<!DOCTYPE html>
+<html>
+<head>
+<title>Pro Coin Flip Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    background-color: #1e1e2f;
+    color: white;
+    text-align: center;
+}
+
+.container {
+    display: flex;
+    justify-content: center;
+    gap: 50px;
+    flex-wrap: wrap;
+}
+
+.section {
+    padding: 20px;
+}
+
+.coin-container {
+    perspective: 1000px;
+    width: 150px;
+    height: 150px;
+    margin: 20px auto;
+}
+
+.coin {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 1s;
+}
+
+.side {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    font-weight: bold;
+    backface-visibility: hidden;
+}
+
+.head-side { background: linear-gradient(45deg, gold, orange); }
+.tail-side { background: linear-gradient(45deg, silver, gray); transform: rotateY(180deg); }
+
+#result {
+    font-size: 50px;
+    margin: 20px;
+    font-weight: bold;
+}
+
+.head { color: #4CAF50; }
+.tail { color: #f44336; }
+
+button {
+    padding: 8px 15px;
+    margin: 5px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+}
+
+.clear-btn { background-color: orange; }
+.timer-btn { background-color: #2196F3; color: white; }
+.reset-btn { background-color: crimson; color: white; }
+
+.stats { margin-top: 10px; }
+
+canvas { max-width: 300px; }
+
+#timerDisplay {
+    font-size: 60px;
+    margin: 20px 0;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Pro Coin Flip Dashboard</h1>
+
+<div class="container">
+
+<div class="section">
+
+<div class="coin-container">
+    <div class="coin" id="coin">
+        <div class="side head-side">HEAD</div>
+        <div class="side tail-side">TAIL</div>
+    </div>
+</div>
+
+<div id="result">---</div>
+
+<button onclick="flipCoin()">Flip</button>
+<button onclick="startAuto()">Auto</button>
+<button onclick="stopAuto()">Stop</button>
+<button class="clear-btn" onclick="clearHistory()">Clear</button>
+
+<div class="stats">
+Head Ratio: <span id="headRatio">0%</span> |
+Tail Ratio: <span id="tailRatio">0%</span>
+</div>
+
+<h3>Last 10 Results</h3>
+<div id="historyList"></div>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+<div class="section">
+
+<h2>Random Countdown Timer</h2>
+
+<div id="timerDisplay">00</div>
+
+<button class="timer-btn" onclick="startRandomTimer()">Start Random Timer</button>
+<button class="reset-btn" onclick="resetTimer()">Reset Timer</button>
+
+</div>
+
+</div>
+
+<script>
+let history = [];
+let headCount = 0;
+let tailCount = 0;
+let autoInterval = null;
+let rotation = 0;
+
+const ctx = document.getElementById('chart').getContext('2d');
+const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: ['HEAD', 'TAIL'],
+        datasets: [{
+            label: 'Count',
+            data: [0, 0],
+            backgroundColor: ['#4CAF50', '#f44336']
+        }]
+    }
+});
+
+function flipCoin() {
+    let result = Math.random() < 0.5 ? "HEAD" : "TAIL";
+    let coin = document.getElementById("coin");
+
+    rotation += 1800;
+    if(result === "TAIL") rotation += 180;
+    coin.style.transform = "rotateY(" + rotation + "deg)";
+
+    setTimeout(() => {
+        let resultDiv = document.getElementById("result");
+        resultDiv.innerText = result;
+
+        if(result === "HEAD"){ resultDiv.className = "head"; headCount++; }
+        else { resultDiv.className = "tail"; tailCount++; }
+
+        history.unshift(result);
+        if(history.length > 10){ history.pop(); }
+
+        updateHistory();
+        updateChart();
+        updateRatios();
+    }, 1000);
+}
+
+function updateHistory(){
+    let div = document.getElementById("historyList");
+    div.innerHTML = "";
+    history.forEach((item, index) => {
+        div.innerHTML += (index+1) + ". " + item + "<br>";
+    });
+}
+
+function updateChart(){
+    chart.data.datasets[0].data = [headCount, tailCount];
+    chart.update();
+}
+
+function updateRatios(){
+    let total = headCount + tailCount;
+    let headRatio = total === 0 ? 0 : ((headCount / total) * 100).toFixed(2);
+    let tailRatio = total === 0 ? 0 : ((tailCount / total) * 100).toFixed(2);
+    document.getElementById("headRatio").innerText = headRatio + "%";
+    document.getElementById("tailRatio").innerText = tailRatio + "%";
+}
+
+function clearHistory(){
+    history = [];
+    headCount = 0;
+    tailCount = 0;
+    document.getElementById("historyList").innerHTML = "";
+    document.getElementById("result").innerText = "---";
+    document.getElementById("headRatio").innerText = "0%";
+    document.getElementById("tailRatio").innerText = "0%";
+    chart.data.datasets[0].data = [0,0];
+    chart.update();
+}
+
+function startAuto(){
+    if(autoInterval) return;
+    autoInterval = setInterval(flipCoin, 2000);
+}
+
+function stopAuto(){
+    clearInterval(autoInterval);
+    autoInterval = null;
+}
+
+/* TIMER LOGIC */
+let timerInterval = null;
+let timeLeft = 0;
+
+function startRandomTimer(){
+    resetTimer();
+    timeLeft = Math.floor(Math.random() * 21) + 10;
+    document.getElementById("timerDisplay").innerText = timeLeft;
+
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        document.getElementById("timerDisplay").innerText = timeLeft;
+        if(timeLeft <= 0){
+            clearInterval(timerInterval);
+            beepAlarm();
+        }
+    }, 1000);
+}
+
+function resetTimer(){
+    clearInterval(timerInterval);
+    document.getElementById("timerDisplay").innerText = "00";
+}
+
+function beepAlarm(){
+    let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let oscillator = audioCtx.createOscillator();
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+    oscillator.connect(audioCtx.destination);
+    oscillator.start();
+
+    setTimeout(() => {
+        oscillator.stop();
+    }, 100); // 0.1 second beep
+}
+</script>
+
+</body>
+</html>
+"""
+
+with open("coin_flip_pro.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print("Updated coin_flip_pro.html with 0.1 second beep created successfully!")
